@@ -1,7 +1,7 @@
 #!/bin/bash
 cat > /usr/local/bin/audit-read-secret <<'EOF'
 #!/bin/bash
-[ "$#" -eq 0 ] && exec /bin/cat -- /var/www/html/secret_config.php
+[ "$#" -eq 0 ] && exec cat /var/www/html/secret_config.phpgo
 EOF
 chown root:root /usr/local/bin/audit-read-secret
 chmod 755 /usr/local/bin/audit-read-secret
