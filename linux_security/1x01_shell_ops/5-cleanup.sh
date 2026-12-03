@@ -1,5 +1,4 @@
 #!/bin/bash
-
 list="$1"
 status=0
 
