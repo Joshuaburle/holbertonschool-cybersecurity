@@ -1,7 +1,7 @@
 #!/bin/bash
 host="$1"
 
-until ( : > "/dev/tcp/${host:-localhost}/80" ) 2>/dev/null; do
+until nc -z -w 1 "${host:-localhost}" 80 >/dev/null 2>&1; do
     echo "Waiting..."
     sleep 1
 done
