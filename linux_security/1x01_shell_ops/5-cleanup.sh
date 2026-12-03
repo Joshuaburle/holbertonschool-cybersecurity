@@ -8,9 +8,9 @@ while IFS= read -r username || [[ -n "$username" ]]; do
     [[ -z "$username" ]] && continue
 
     if ! id -- "$username" > /dev/null 2>&1; then
-        printf 'User %s not found\n' "$username"
+        echo "User $username not found"
     elif usermod -L -- "$username"; then
-        printf 'User %s locked\n' "$username"
+        echo "User $username locked"
     else
         status=1
     fi
