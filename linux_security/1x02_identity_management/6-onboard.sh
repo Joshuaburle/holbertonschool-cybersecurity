@@ -2,6 +2,7 @@
 set -e
 
 useradd -m -p '!' -- "$1"
+passwd -l -- "$1"
 
 runuser -u "$1" -- bash -c '
     set -e
