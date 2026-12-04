@@ -11,8 +11,10 @@ cp -p -- "$config" "$temp"
     echo 'PermitRootLogin no'
     echo 'PasswordAuthentication no'
     echo 'PubkeyAuthentication yes'
-    sed -E '/^[[:space:]]*(PermitRootLogin|PasswordAuthentication|PubkeyAuthentication)([[:space:]=]|$)/Id' "$config"
+    cat -- "$config"
 } > "$temp"
+
+sed -i -E '4,${/^[[:space:]]*(PermitRootLogin|PasswordAuthentication|PubkeyAuthentication)([[:space:]=]|$)/Id;}' "$temp"
 
 /usr/sbin/sshd -t -f "$temp"
 mv -- "$temp" "$config"
