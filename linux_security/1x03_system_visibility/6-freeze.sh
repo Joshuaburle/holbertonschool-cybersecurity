@@ -1,2 +1,2 @@
 #!/bin/bash
-kill -s SIGSTOP "$1"
+kill -SIGSTOP "$1"
