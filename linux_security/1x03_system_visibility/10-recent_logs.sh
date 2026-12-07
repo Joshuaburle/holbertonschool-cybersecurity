@@ -1,2 +1,2 @@
 #!/bin/bash
-LC_ALL=C awk 'BEGIN { now=systime(); for (i=0; i<=1800; i++) recent[strftime("%b %d %T", now-i)]=1 } /[[:space:]]sshd(\[[0-9]+\])?:/ && recent[sprintf("%s %02d %s", $1, $2, $3)]' "$1"
+LC_ALL=C awk -v debut="$(date -d '30 minutes ago' +%s)" 'BEGIN { fin=systime(); for (t=debut; t<=fin; t++) recent[strftime("%b %d %T", t)]=1 } /[[:space:]]sshd(\[[0-9]+\])?:/ && recent[sprintf("%s %02d %s", $1, $2, $3)]' "$1"
