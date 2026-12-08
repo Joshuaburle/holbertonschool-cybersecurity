@@ -20,3 +20,28 @@ for name in SERVICES FILES_TO_WATCH; do
         exit 1
     fi
 done
+
+check_services() {
+    local svc start_command
+    local result=0
+
+    for svc in "${SERVICES[@]}"; do
+        if pgrep -f -- "$svc" > /dev/null; then
+            echo "OK: $svc is running"
+        else
+            printf -v start_command 'service %q start' "$svc"
+
+            if eval "$start_command" > /dev/null &&
+                pgrep -f -- "$svc" > /dev/null; then
+                echo "FIXED: Restarted $svc"
+            else
+                echo "ERROR: Could not start $svc" >&2
+                result=1
+            fi
+        fi
+    done
+
+    return "$result"
+}
+
+check_services
