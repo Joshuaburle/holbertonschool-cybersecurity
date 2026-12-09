@@ -1,22 +1,46 @@
 #!/bin/bash
 
+log() {
+    local component="$1"
+    local target="$2"
+    local status="$3"
+    local details="$4"
+
+    python3 - "$component" "$target" "$status" "$details" \
+        >> /var/log/sentinel.log <<'PYTHON'
+import json
+import sys
+from datetime import datetime, timezone
+
+component, target, status, details = sys.argv[1:]
+
+print(json.dumps({
+    "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "component": component,
+    "target": target,
+    "status": status,
+    "details": details,
+}))
+PYTHON
+}
+
 config="$(dirname -- "${BASH_SOURCE[0]}")/sentinel.conf"
 
 if [[ ! -f "$config" || ! -r "$config" ]]; then
-    echo "Missing or unreadable configuration: $config" >&2
+    log INTEGRITY "$config" ALERT "Missing or unreadable configuration"
     exit 1
 fi
 
-unset SERVICES FILES_TO_WATCH GOLD_DIR
+unset SERVICES FILES_TO_WATCH GOLD_DIR ALLOWED_PORTS
 
 if ! source "$config"; then
-    echo "Could not load configuration: $config" >&2
+    log INTEGRITY "$config" ALERT "Could not load configuration"
     exit 1
 fi
 
 for name in SERVICES FILES_TO_WATCH; do
     if [[ $(declare -p "$name" 2>/dev/null) != "declare -a $name="* ]]; then
-        echo "$name must be defined as an array" >&2
+        log INTEGRITY "$config" ALERT "$name must be defined as an array"
         exit 1
     fi
 done
@@ -27,15 +51,15 @@ check_services() {
 
     for svc in "${SERVICES[@]}"; do
         if pgrep -f -- "$svc" > /dev/null; then
-            echo "OK: $svc is running"
+            log SERVICE "$svc" OK "Service is running" || result=1
         else
             printf -v start_command 'service %q start' "$svc"
 
             if eval "$start_command" > /dev/null &&
                 pgrep -f -- "$svc" > /dev/null; then
-                echo "FIXED: Restarted $svc"
+                log SERVICE "$svc" FIXED "Restarted service" || result=1
             else
-                echo "ERROR: Could not start $svc" >&2
+                log SERVICE "$svc" ALERT "Could not start service"
                 result=1
             fi
         fi
@@ -49,7 +73,7 @@ check_integrity() {
     local result=0
 
     if [[ -z "$GOLD_DIR" ]]; then
-        echo "ERROR: GOLD_DIR is missing from the configuration" >&2
+        log INTEGRITY GOLD_DIR ALERT "Missing configuration value"
         return 1
     fi
 
@@ -57,23 +81,23 @@ check_integrity() {
         golden="$GOLD_DIR/${file##*/}.gold"
 
         if ! golden_hash=$(md5sum < "$golden"); then
-            echo "ERROR: Could not hash golden copy: $golden" >&2
+            log INTEGRITY "$file" ALERT "Could not hash golden copy: $golden"
             result=1
             continue
         fi
 
         if ! live_hash=$(md5sum < "$file"); then
-            echo "ERROR: Could not hash $file" >&2
+            log INTEGRITY "$file" ALERT "Could not hash live file"
             result=1
             continue
         fi
 
         if [[ "$live_hash" == "$golden_hash" ]]; then
-            echo "OK: $file integrity verified"
+            log INTEGRITY "$file" OK "Integrity verified" || result=1
         elif cp -- "$golden" "$file"; then
-            echo "FIXED: Restored $file"
+            log INTEGRITY "$file" FIXED "Restored golden copy" || result=1
         else
-            echo "ERROR: Could not restore $file" >&2
+            log INTEGRITY "$file" ALERT "Could not restore file"
             result=1
         fi
     done
@@ -88,17 +112,18 @@ check_ports() {
 
     if [[ $(declare -p ALLOWED_PORTS 2>/dev/null) != "declare -a ALLOWED_PORTS="* ]] ||
         (( ${#ALLOWED_PORTS[@]} == 0 )); then
-        echo "ERROR: ALLOWED_PORTS must be a non-empty array" >&2
+        log PORT ALLOWED_PORTS ALERT "Expected a non-empty array"
         return 1
     fi
 
     if ! listeners=$(ss -Hltnp); then
-        echo "ERROR: Could not list TCP listeners" >&2
+        log PORT TCP ALERT "Could not list TCP listeners"
         return 1
     fi
 
     if [[ -z "$listeners" ]]; then
-        return 0
+        log PORT TCP OK "No TCP listeners found"
+        return "$?"
     fi
 
     while read -r _ _ _ address _ owners; do
@@ -106,12 +131,13 @@ check_ports() {
 
         for allowed in "${ALLOWED_PORTS[@]}"; do
             if [[ "$port" == "$allowed" ]]; then
+                log PORT "$port" OK "Port is allowed" || result=1
                 continue 2
             fi
         done
 
         if [[ ! "$owners" =~ pid=([0-9]+) ]]; then
-            echo "ERROR: Could not identify the process on port $port" >&2
+            log PORT "$port" ALERT "Could not identify the listening process"
             result=1
             continue
         fi
@@ -126,9 +152,9 @@ check_ports() {
 
             if kill -KILL -- "$pid"; then
                 killed[$pid]=1
-                echo "ALERT: Killed rogue process on port $port"
+                log PORT "$port" ALERT "Killed rogue process" || result=1
             else
-                echo "ERROR: Could not kill process $pid on port $port" >&2
+                log PORT "$port" ALERT "Could not kill process $pid"
                 result=1
             fi
         done
