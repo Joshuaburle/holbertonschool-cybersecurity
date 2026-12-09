@@ -81,7 +81,64 @@ check_integrity() {
     return "$result"
 }
 
+check_ports() {
+    local listeners address port owners allowed pid
+    local result=0
+    local -A killed=()
+
+    if [[ $(declare -p ALLOWED_PORTS 2>/dev/null) != "declare -a ALLOWED_PORTS="* ]] ||
+        (( ${#ALLOWED_PORTS[@]} == 0 )); then
+        echo "ERROR: ALLOWED_PORTS must be a non-empty array" >&2
+        return 1
+    fi
+
+    if ! listeners=$(ss -Hltnp); then
+        echo "ERROR: Could not list TCP listeners" >&2
+        return 1
+    fi
+
+    if [[ -z "$listeners" ]]; then
+        return 0
+    fi
+
+    while read -r _ _ _ address _ owners; do
+        port="${address##*:}"
+
+        for allowed in "${ALLOWED_PORTS[@]}"; do
+            if [[ "$port" == "$allowed" ]]; then
+                continue 2
+            fi
+        done
+
+        if [[ ! "$owners" =~ pid=([0-9]+) ]]; then
+            echo "ERROR: Could not identify the process on port $port" >&2
+            result=1
+            continue
+        fi
+
+        while [[ "$owners" =~ pid=([0-9]+) ]]; do
+            pid="${BASH_REMATCH[1]}"
+            owners="${owners#*"pid=$pid"}"
+
+            if [[ -n "${killed[$pid]}" ]]; then
+                continue
+            fi
+
+            if kill -KILL -- "$pid"; then
+                killed[$pid]=1
+                echo "ALERT: Killed rogue process on port $port"
+            else
+                echo "ERROR: Could not kill process $pid on port $port" >&2
+                result=1
+            fi
+        done
+    done <<< "$listeners"
+
+    return "$result"
+}
+
 status=0
 check_services || status=1
 check_integrity || status=1
+check_ports || status=1
 exit "$status"
