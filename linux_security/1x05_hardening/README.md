@@ -3,25 +3,27 @@
 ## Task 0 — Engineering Standards & Architecture
 
 This project targets Ubuntu 22.04 LTS. The entry point checks root
-privileges, initializes timestamped logging, loads the configuration
-and modules, and validates the SSH settings.
+privileges, initializes timestamped logging, checks the configuration
+and modules before loading them, and validates the SSH settings.
 
 ## Project layout
 
 - `harden.sh` is the entry point and defines `log()`.
-- `config/harden.cfg` holds the SSH port and allowed users.
+- `config/harden.cfg` defines the SSH port, allowed users, and log file.
 - `lib/network.sh` is reserved for networking and firewall functions.
 - `lib/ssh.sh` validates the SSH settings.
 - `lib/identity.sh` is reserved for account management and PAM functions.
 - `lib/system.sh` is reserved for system hardening functions.
 
-The configuration uses port `22` and the lab account `student`.
-Update the port if the lab assigns a different one. Task 0 validates
-these values. Applying SSH settings belongs to Task 1.
+The configuration uses port `22`, the lab account `student`, and
+`/var/log/hardening.log`. Update the port if the lab assigns a different
+one. Task 0 validates the SSH settings. Applying them belongs to Task 1.
 
 ## Verification
 
 Run the following from the project directory on Ubuntu 22.04.
+
+### Syntax and non-root execution
 
 ```bash
 chmod +x harden.sh lib/*.sh
@@ -30,15 +32,29 @@ for file in harden.sh config/harden.cfg lib/*.sh; do
     bash -n "$file" || break
 done
 
-./harden.sh
+/bin/bash ./harden.sh
 printf 'Non-root exit status: %s\n' "$?"
+```
 
+The non-root run should print `Error: harden.sh must be run as root.`
+and return exit status `1`.
+
+### Root execution and logging
+
+Run these commands from an account with working `sudo` access.
+
+```bash
 sudo ./harden.sh && sudo ./harden.sh && sudo tail -n 16 /var/log/hardening.log
 ```
 
-The non-root run should print an error and return status `1`. Each
-successful run as root should begin its timestamped log entries with
-`Hardening framework initialized`.
+Both runs should succeed. Each run should start its timestamped log
+entries with `Hardening framework initialized` and end with
+`Hardening framework completed`.
 
-On M1-Capstone, the run without root returned status `1`. The two
-root runs and the log check are pending.
+## M1-Capstone test results
+
+- **Passed:** The script refused to run as `student` and returned exit
+  status `1`.
+- **Pending:** The two root runs and the log check. On the lab, `sudo`
+  stopped at its password prompt before launching the script.
+  
