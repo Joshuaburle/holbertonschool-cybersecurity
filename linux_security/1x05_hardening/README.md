@@ -53,8 +53,7 @@ entries with `Hardening framework initialized` and end with
 
 ## M1-Capstone test results
 
-- **Passed:** The script refused to run as `student` and returned exit
-  status `1`.
-- **Pending:** The two root runs and the log check. On the lab, `sudo`
-  stopped at its password prompt before launching the script.
-  
+- **Passed:** Running as `student` without root privileges returned exit status `1`.
+- **Passed:** Two consecutive runs with `sudo` returned exit status `0`.
+- **Passed:** Both runs logged timestamped initialization, module loading,
+  SSH settings validation, and completion in `/var/log/hardening.log`.
