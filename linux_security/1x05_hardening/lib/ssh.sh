@@ -13,9 +13,8 @@ validate_ssh_config() {
 
     if [[ ! $SSH_PORT =~ ^[1-9][0-9]{0,4}$ ]] ||
         (( SSH_PORT > 65535 || ${#ALLOWED_SSH_USERS[@]} == 0 )); then
-        local message='Error: set a valid SSH_PORT and at least one entry in ALLOWED_SSH_USERS.'
-        printf '%s\n' "$message" >&2
-        log "$message"
+        printf '%s\n' 'Error: set a valid SSH_PORT and at least one ALLOWED_SSH_USERS entry.' >&2
+        log 'Error: invalid SSH_PORT or missing ALLOWED_SSH_USERS'
         return 1
     fi
 
