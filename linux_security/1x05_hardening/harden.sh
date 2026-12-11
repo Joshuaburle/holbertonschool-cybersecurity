@@ -23,6 +23,8 @@ if [[ -z ${LOG_FILE:-} ]]; then
     exit 1
 fi
 
+readonly LOG_FILE
+
 log() {
     printf '[%(%Y-%m-%dT%H:%M:%S%z)T] %s\n' -1 "$*" >> "$LOG_FILE"
 }
@@ -32,21 +34,27 @@ if ! log 'Hardening framework initialized'; then
     exit 1
 fi
 
-fail() {
+die() {
     printf 'Error: %s\n' "$*" >&2
-    log "Error: $*" || :
+    log "ERROR: $*" || :
     exit 1
 }
 
-trap 'fail "Unexpected failure at line $LINENO"' ERR
+trap 'status=$?; die "Failure in ${BASH_SOURCE[0]} at line $LINENO (status $status)"' ERR
+
+exec 9>/run/lock/hardening.lock
+flock -n 9 || die 'Another hardening run is already in progress'
+
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+
 log 'Configuration loaded'
 
 modules=(network ssh identity system)
 for module in "${modules[@]}"; do
     library="$project_dir/lib/$module.sh"
-
     if [[ ! -f $library || ! -r $library ]] || ! bash -n "$library"; then
-        fail "Invalid module: $module"
+        die "Invalid module: $module"
     fi
 done
 
@@ -55,5 +63,22 @@ for module in "${modules[@]}"; do
     log "Module loaded: $module"
 done
 
-validate_ssh_config
+validate_config
+
+approved=()
+if (( $# > 0 )); then
+    [[ $1 == --approve-deletion && $# -gt 1 ]] ||
+        die 'Usage: harden.sh [--approve-deletion USER ...]'
+    shift
+    approved=("$@")
+fi
+
+collect_deletion_candidates
+require_deletion_approval
+
+harden_system
+harden_network
+harden_ssh
+harden_identity
+
 log 'Hardening framework completed'
