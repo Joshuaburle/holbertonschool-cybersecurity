@@ -1,0 +1,34 @@
+===============================================
+ HARDENING AUDIT REPORT - 2026-12-11 12:58:37 +0000
+===============================================
+
+[INFO] Hardening completed and automated checks passed.
+[INFO] Configuration files updated by the script: 7
+[INFO]   /etc/hardening/firewall.rules
+[INFO]   /etc/sysctl.conf
+[INFO]   /etc/ssh/sshd_config
+[INFO]   /etc/security/pwquality.conf
+[INFO]   /etc/security/faillock.conf
+[INFO]   /etc/pam.d/common-auth
+[INFO]   /etc/login.defs
+[INFO] Packages installed: 0
+[INFO] Packages removed: 0
+[INFO] 3 unauthorized users removed.
+[INFO]   guest
+[INFO]   temp
+[INFO]   unknown
+[WARN] Password aging for student requires a password change before enforcing the 90-day limit.
+[INFO] Firewall policy verified at /etc/hardening/firewall.rules. Allowed TCP ports: 22 80 443.
+[INFO] SSH configuration verified on disk: port 22, allowed users student.
+[WARN] Firewall, kernel, and SSH settings are persistent lab configuration. Live network behavior was not tested.
+[WARN] Live PAM password rejection and lockout require a separate test account.
+[INFO] Required package present: auditd.
+[INFO] Required package present: fail2ban.
+[INFO] Required package present: libpam-pwquality.
+[INFO] Unwanted package absent: telnet.
+[INFO] Unwanted package absent: ftp.
+[INFO] Unwanted package absent: netcat-traditional.
+
+===============================================
+ COMPLIANCE STATUS: PASS
+===============================================

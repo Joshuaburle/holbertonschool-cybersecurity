@@ -117,7 +117,7 @@ configure_pam() {
 }
 
 harden_identity() {
-    local user uid prior_age root_status
+    local user uid last_change prior_age today root_status message
 
     configure_pam
 
@@ -137,12 +137,34 @@ harden_identity() {
         log "Deleted local account: $user"
     done
 
+    today=$(date -u +%s)
+    today=$(( today / 86400 ))
+
     while IFS=: read -r user _ uid _; do
         if (( uid < 1000 || uid == 65534 )) || [[ $user == nobody ]]; then
             continue
         fi
 
-        prior_age=$(awk -F: -v user="$user" '$1 == user { print $5 }' /etc/shadow)
+        read -r last_change prior_age < <(
+            awk -F: -v user="$user" '
+                $1 == user {
+                    print ($3 == "" ? "-" : $3), ($5 == "" ? "-" : $5)
+                    exit
+                }
+            ' /etc/shadow
+        ) || die "Unable to read password aging settings for $user"
+
+        if [[ ! $last_change =~ ^[0-9]+$ ]] ||
+            (( today - 10#$last_change >= PASS_MAX_DAYS )); then
+            message="Password aging for $user requires a password change before enforcing the $PASS_MAX_DAYS-day limit."
+            if declare -F audit_note >/dev/null; then
+                audit_note WARN "$message"
+            else
+                log "[WARN] $message"
+            fi
+            continue
+        fi
+
         if [[ $prior_age != "$PASS_MAX_DAYS" ]]; then
             chage -M "$PASS_MAX_DAYS" "$user"
             log "Set maximum password age for $user"
